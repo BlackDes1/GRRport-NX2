@@ -35,6 +35,16 @@ settings and help. You need a Switch 2 that runs homebrew and about 10 GB on its
 
 For a report, use "Collect the log" in the builder and open an [issue](../../issues).
 
+## Overlay and settings
+
+| Press in the game | What opens |
+|---|---|
+| `Minus + Plus` | The performance display. Each press goes on: off, simple (FPS), detailed (GPU, clocks, temperature, battery, resolution) |
+| `Minus + A` | The settings. Up and down choose, left and right change, `Minus + A` closes and saves |
+
+There are presets, and options for resolution, shadows, ambient occlusion, effects, texture filtering, sharpening, button
+symbols and swapping A and B: [all of them explained](docs/switch2/PLAYER-GUIDE.md#settings).
+
 ## Build it yourself
 
 See [docs/switch2/BUILDING.md](docs/switch2/BUILDING.md). This repository holds what the Switch 2 port and its builder

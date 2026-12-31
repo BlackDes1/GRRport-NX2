@@ -34,7 +34,36 @@ To update, build again without "Copy my game files too" and copy `switch` over t
 Motion aiming and vibration work as on the original. "Swap A and B" in the settings makes `A` Cross and `B`
 Circle. The buttons change at once, their symbols after a restart.
 
+## Performance display
+
+Hold `Minus` and press `Plus`. Each press goes on: off, simple, detailed.
+
+| Shown | Meaning |
+|---|---|
+| `FPS`, `LOW` | Frames per second now, and the lowest of the last 10 seconds |
+| `GPU`, `Render` | Time that the graphics chip and the renderer need for a frame. 60 FPS leaves 16.7 ms |
+| `MHz` | Clocks of the CPU, the GPU and the memory |
+| Last line | Temperature, handheld or docked, battery, resolution of the 3D picture |
+
+"Simple" shows the first line alone.
+
 ## Settings
+
+Hold `Minus` and press `A` to open them, at any time in the game. Up and down choose a line, left and right change it, with
+the D-pad or the left stick. `Minus + A` closes the menu and saves. The game goes on behind it, so pause first.
+
+| Option | Values | What it does |
+|---|---|---|
+| Performance display | Off, Simple, Detailed | As `Minus + Plus` |
+| Preset | Original, Balanced, Performance | Sets the five options below it, see the next table. It shows "Custom" once you change one of them |
+| Resolution | 1080p to 540p, Automatic | Size of the 3D picture. Automatic goes between 1080p and 648p by the load. Lower is faster |
+| Shadows | Original, Medium, Low, Off | Quality of the shadows |
+| Ambient occlusion | Original, Medium, Off | Soft shadows in corners and where things touch |
+| Effects | Full size, Half size | Resolution of particles such as smoke and sparks |
+| Texture filtering | 16x, 8x, 4x, 2x, Off | Sharpness of surfaces seen at a flat angle |
+| Sharpening below 1080p | Off, Light, Medium, Strong | How much the enlarged picture is sharpened. No effect at 1080p |
+| Button symbols | Switch, PlayStation | The buttons shown in the game. Counts after a restart |
+| Swap A and B | Off, On | Off: `B` is Cross, `A` is Circle. On: the other way round. The symbols follow after a restart |
 
 | Preset | What it does |
 |---|---|

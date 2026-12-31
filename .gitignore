@@ -1,0 +1,15 @@
+# What the builds make: it holds the game or can be made again
+/build-switch2/
+/work/
+/builder/engine/
+/builder/zydis/
+/builder/bin/
+/builder/tools/
+*.nro
+*.elf
+# Copies of the game
+CUSA*/
+*.pkg
+*.psarc
+__pycache__/
+*.pyc

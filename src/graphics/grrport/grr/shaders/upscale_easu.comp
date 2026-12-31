@@ -1,0 +1,22 @@
+// SPDX-FileCopyrightText: Copyright 2026 GRRport
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+// The enlarged scene (upscale_easu.glsl) into an image, for a sharpening or a scale after it.
+
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 0, binding = 3, rgba16f) uniform writeonly image2D picture;
+
+#include "upscale_easu.glsl"
+
+void main() {
+    const uvec2 pixel = gl_GlobalInvocationID.xy;
+    const uvec2 size = uvec2(imageSize(picture));
+    if (any(greaterThanEqual(pixel, size))) {
+        return;
+    }
+    imageStore(picture, ivec2(pixel), vec4(Enlarged(pixel, size), 1.0));
+}

@@ -1,0 +1,37 @@
+version = 1
+
+[[annotations]]
+path = ["REUSE.toml", ".gitignore", ".gitmodules", "builder/**", "docs/**", "switch2/**"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["2026 GRRport-NX2", "2026 GR2port"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["src/**"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["2026 GRRport", "shadPS4 Emulator Project"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = "switch2/usb/ouncemtp/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 OunceMTP contributors"
+SPDX-License-Identifier = "ISC"
+
+[[annotations]]
+path = "third_party/cpu-runtime/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = ["2026 bbcpu contributors", "2026 GR2port", "2026 GRRport-NX2"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = "third_party/recompiler/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = ["2026 bloodborne-recomp contributors", "2026 GR2port", "2026 GRRport-NX2"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = "externals/stb/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2017 Sean Barrett"
+SPDX-License-Identifier = "MIT"

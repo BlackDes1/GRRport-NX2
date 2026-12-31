@@ -1,0 +1,184 @@
+// SPDX-FileCopyrightText: Copyright 2026 GRRport
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#version 450
+#extension GL_GOOGLE_include_directive : require
+
+// Writes a cascade's commands without the casters at their ends that shade nothing the frame shows
+// (receivers.glsl); where the layer is the last frame's, without those it holds too. The solid ones
+// go on to caster_triangles.comp while there is room. A lane takes a caster: those of a command one
+// after another keep the GPU waiting for the longest.
+
+#include "receivers.glsl"
+#include "reach.glsl"
+#include "chunks.glsl"
+
+// Scene::CasterRun, the most casters of a command.
+const uint CasterRun = 8;
+const uint GroupCommands = 8;
+layout(local_size_x = CasterRun * GroupCommands) in;
+
+// The most cells a side that a box is held against.
+const int BoxCells = 16;
+
+layout(std430, set = 0, binding = 11) writeonly buffer Left {
+    uint left[];
+};
+
+const uint NoBones = 0xffffffffu;
+const uint DrawWind = 0x01000000u;
+const uint EnemyCategory = 0x25u;
+
+bool Shades(uint turn, ivec2 from, ivec2 to, int level, uint nearest) {
+    const uint first = CellsOf(turn, pc.cascade, level);
+    // Four by four at a time, which the GPU then fetches together.
+    for (int y = from.y; y <= to.y; y += 4) {
+        for (int x = from.x; x <= to.x; x += 4) {
+            uint farthest = 0;
+            for (int i = 0; i < 16; i++) {
+                const ivec2 at = min(ivec2(x + (i & 3), y + (i >> 2)), to);
+                farthest =
+                    max(farthest, cells_farthest[first + uint(at.y * (Cells >> level) + at.x)]);
+            }
+            if (nearest <= farthest) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// box: its mesh's, or what the wind and its bones make of it.
+bool Needed(uint caster, bool solid, Box box) {
+    if (!all(lessThanEqual(box.low, box.high))) {
+        return true;
+    }
+    const uint row = caster * (solid ? 4 : 8);
+    mat4 world = WorldAt(row);
+    if (!solid) {
+        const uvec4 material = floatBitsToUint(caster_rows[row + 4]);
+        // Its displacement map moves it. The last frame drew it into its layer for the same reason.
+        if ((material.x & 0xffu) == EnemyCategory) {
+            return pc.kept == 0;
+        }
+        if ((material.x & DrawWind) != 0u) {
+            // At the distance from its origin that it has in the mesh's space (shadow.vert).
+            world = mat4(vec4(1.0, 0.0, 0.0, 0.0), vec4(0.0, 1.0, 0.0, 0.0),
+                         vec4(0.0, 0.0, 1.0, 0.0), world[3]);
+        }
+    }
+    const mat4 to_light = pc.light_view_proj * world;
+    const vec3 half_size = 0.5 * (box.high - box.low);
+    const vec3 middle = (to_light * vec4(0.5 * (box.low + box.high), 1.0)).xyz;
+    const vec3 reach = abs(to_light[0].xyz) * half_size.x + abs(to_light[1].xyz) * half_size.y +
+                       abs(to_light[2].xyz) * half_size.z;
+    // From the cascade's clip space to cells, y down.
+    const vec2 scale = vec2(0.5, -0.5) * float(Cells);
+    const vec2 at = (middle.xy * pc.crop.xy + pc.crop.zw) * scale + 0.5 * float(Cells);
+    const vec2 around = reach.xy * abs(pc.crop.xy * scale) + 1.0 / 16.0;
+    ivec2 from;
+    ivec2 to;
+    int level;
+    if (!CellsWithin(at - around, at + around, BoxCells, from, to, level)) {
+        return false;
+    }
+    const uint nearest = floatBitsToUint(max((middle.z - reach.z) * 0.5 + 0.5, 0.0));
+    // The layer may lack triangles of a solid caster that was needed before.
+    return Shades(pc.turn, from, to, level, nearest) &&
+           (pc.kept == 0 || solid || !Shades(pc.turn ^ 1, from, to, level, nearest));
+}
+
+// Of each of the group's commands the needed ones of its casters, and the first of the chunks for
+// those, or None without room for them.
+shared uint group_needed[GroupCommands];
+shared uint group_chunks[GroupCommands];
+const uint None = 0xffffffffu;
+// What each lane's bones make of its caster's box.
+shared vec3 group_low[gl_WorkGroupSize.x];
+shared vec3 group_high[gl_WorkGroupSize.x];
+
+// Room for the chunks of so many casters of the solid command, each of so many triangles.
+uint TakeChunks(uint casters, uint triangles) {
+    if (atomicAdd(asked, casters * triangles) + casters * triangles > MostTriangles) {
+        return None;
+    }
+    atomicAdd(cascades[pc.cascade].triangles, casters * triangles);
+    return pc.first_chunk +
+           atomicAdd(cascades[pc.cascade].chunks,
+                     casters * ((triangles + ChunkTriangles - 1) / ChunkTriangles));
+}
+
+void main() {
+    const uint own = gl_LocalInvocationIndex / CasterRun;
+    const uint caster = gl_LocalInvocationIndex % CasterRun;
+    if (caster == 0) {
+        group_needed[own] = 0;
+    }
+    barrier();
+    const uint i = gl_WorkGroupID.x * GroupCommands + own;
+    const bool some = i < pc.count;
+    const bool solid = i < pc.solid;
+    const uint number = pc.first + i;
+    const uint command = number * CommandWords;
+    const uint first = some ? commands[command + 4] : 0;
+    const uint triangles = some ? commands[command] / 3 : 0;
+    const uint count = some ? commands[command + 1] : 0;
+    Box box = some ? BoxOf(int(commands[command + 3])) : Nothing();
+    // Its bones are many to read one after another: the lanes of one that is alone share them.
+    const uint sharers = count == 1 ? CasterRun : 1;
+    const uint sharer = sharers == 1 ? 0 : caster;
+    const uvec4 material = !solid && caster / sharers < count
+                               ? floatBitsToUint(caster_rows[(first + caster / sharers) * 8 + 4])
+                               : uvec4(0, 0, NoBones, 0);
+    if ((material.x & DrawWind) != 0u) {
+        box = Bent(box);
+    }
+    if (material.z != NoBones) {
+        const Box posed = Skinned(box, material.z, material.w, sharer, sharers);
+        group_low[gl_LocalInvocationIndex] = posed.low;
+        group_high[gl_LocalInvocationIndex] = posed.high;
+    }
+    barrier();
+    if (material.z != NoBones && caster < count) {
+        box = Nothing();
+        for (uint l = 0; l < sharers; l++) {
+            const uint lane = gl_LocalInvocationIndex + l;
+            box = Joined(box, Box(group_low[lane], group_high[lane]));
+        }
+    }
+    const bool needed = caster < count && Needed(first + caster, solid, box);
+    if (needed) {
+        atomicOr(group_needed[own], 1u << caster);
+    }
+    barrier();
+    const uint together = group_needed[own];
+    if (caster == 0 && some) {
+        uint left_over = together;
+        if (solid && together != 0) {
+            group_chunks[own] = TakeChunks(uint(bitCount(together)), triangles);
+            if (group_chunks[own] != None) {
+                left_over = 0;
+            } else {
+                cascades[pc.cascade].whole = pc.solid;
+            }
+        }
+        const uint begin = left_over != 0 ? uint(findLSB(left_over)) : 0;
+        left[command] = commands[command];
+        left[command + 1] = uint(findMSB(left_over) + 1) - begin;
+        left[command + 2] = commands[command + 2];
+        left[command + 3] = commands[command + 3];
+        left[command + 4] = first + begin;
+    }
+    barrier();
+    if (needed && solid && group_chunks[own] != None) {
+        const uint chunks = (triangles + ChunkTriangles - 1) / ChunkTriangles;
+        uint word =
+            (group_chunks[own] + uint(bitCount(together & ((1u << caster) - 1))) * chunks) * 3;
+        for (uint c = 0; c < chunks; c++) {
+            chunk_words[word] = number;
+            chunk_words[word + 1] = first + caster;
+            chunk_words[word + 2] = c * ChunkTriangles * 3;
+            word += 3;
+        }
+    }
+}

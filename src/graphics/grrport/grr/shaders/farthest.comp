@@ -1,0 +1,121 @@
+// SPDX-FileCopyrightText: Copyright 2026 GRRport
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#version 450
+#extension GL_GOOGLE_include_directive : require
+
+// The farthest depth in each tile of the scene's: a group of 8 by 8 tiles, then the three levels
+// above them. TOGETHER: for NVIDIA's GPUs, the group's lanes read a part of 16 by 16 pixels at a
+// time, neighbours at once, and hand the farthest of each four to the lane of its tile. SPANS: also
+// what each 2 by 2 tiles hold, for looking_tiles.comp, which needs every pixel.
+
+#include "farthest.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 0, binding = 0) uniform sampler2D depth;
+
+layout(push_constant) uniform Constants {
+    ivec2 extent;
+    // A clip w is depth_terms.x / (depth - depth_terms.y).
+    layout(offset = 16) vec2 depth_terms;
+} pc;
+
+shared float below[8][8];
+#ifdef SPANS
+#include "spans.glsl"
+shared vec2 ends[8][8];
+
+// The least and the most of what the four lanes of a 2 by 2 hold.
+vec2 Together(ivec2 local) {
+    const ivec2 first = local & ~1;
+    const vec2 a = ends[first.y][first.x];
+    const vec2 b = ends[first.y][first.x + 1];
+    const vec2 c = ends[first.y + 1][first.x];
+    const vec2 d = ends[first.y + 1][first.x + 1];
+    return vec2(min(min(a.x, b.x), min(c.x, d.x)), max(max(a.y, b.y), max(c.y, d.y)));
+}
+
+// Parts what the lanes read in two half way along the view between the nearest and the farthest,
+// as a wall's edge leaves nothing in between. The sky is in neither.
+void WriteSpans(vec4 read[16], ivec2 tile, ivec2 local) {
+    vec2 all = vec2(2.0, -1.0);
+    for (int i = 0; i < 16; i++) {
+        const vec4 seen = mix(vec4(-1.0), read[i], lessThan(read[i], vec4(1.0)));
+        all = vec2(min(all.x, min(min(read[i].x, read[i].y), min(read[i].z, read[i].w))),
+                   max(all.y, max(max(seen.x, seen.y), max(seen.z, seen.w))));
+    }
+    ends[local.y][local.x] = all;
+    barrier();
+    all = Together(local);
+    const vec2 along = pc.depth_terms.x / (all - pc.depth_terms.y);
+    const float half_way = min(
+        pc.depth_terms.y + 2.0 * pc.depth_terms.x / (along.x + along.y), 1.0 - 1.0 / 16777216.0);
+    vec2 between = vec2(2.0, -1.0);
+    for (int i = 0; i < 16; i++) {
+        const vec4 before = mix(vec4(-1.0), read[i], lessThanEqual(read[i], vec4(half_way)));
+        const vec4 after = mix(vec4(2.0), read[i], greaterThan(read[i], vec4(half_way)));
+        between = vec2(min(between.x, min(min(after.x, after.y), min(after.z, after.w))),
+                       max(between.y, max(max(before.x, before.y), max(before.z, before.w))));
+    }
+    barrier();
+    ends[local.y][local.x] = between;
+    barrier();
+    if ((local & 1) == ivec2(0)) {
+        between = Together(local);
+        spans[SpanAt(pc.extent, tile >> 1)] = vec4(all.x, between.y, between.x, all.y);
+    }
+}
+#endif
+#ifdef TOGETHER
+shared float parts[16][64];
+#endif
+
+void main() {
+    const ivec2 tile = ivec2(gl_GlobalInvocationID.xy);
+    const ivec2 local = ivec2(gl_LocalInvocationID.xy);
+    float farthest = 0.0;
+    vec4 read[16];
+#ifdef TOGETHER
+    for (int part = 0; part < 16; part++) {
+        const ivec2 at =
+            (tile - local) * TileSize + ivec2(part & 3, part >> 2) * 16 + local * 2 + 1;
+        const vec4 four = textureGather(depth, vec2(at) / vec2(pc.extent));
+        parts[part][gl_LocalInvocationIndex] = max(max(four.x, four.y), max(four.z, four.w));
+    }
+    barrier();
+    // A tile is a quarter of a part, which 4 by 4 lanes read.
+    const int part = (local.y >> 1) * 4 + (local.x >> 1);
+    const int first = (local.y & 1) * 32 + (local.x & 1) * 4;
+    for (int i = 0; i < 16; i++) {
+        farthest = max(farthest, parts[part][first + (i >> 2) * 8 + (i & 3)]);
+    }
+#else
+    for (int y = 1; y < TileSize; y += 2) {
+        for (int x = 1; x < TileSize; x += 2) {
+            const vec2 corner = vec2(tile * TileSize + ivec2(x, y)) / vec2(pc.extent);
+            const vec4 four = textureGather(depth, corner);
+            read[(y >> 1) * 4 + (x >> 1)] = four;
+            farthest = max(farthest, max(max(four.x, four.y), max(four.z, four.w)));
+        }
+    }
+#endif
+    const ivec2 tiles = Tiles(pc.extent);
+    tiles_farthest[TileAt(tiles, 0, tile)] = farthest;
+    below[local.y][local.x] = farthest;
+    for (int level = 1; level < Levels; level++) {
+        barrier();
+        const ivec2 at = local >> level;
+        if (at << level == local) {
+            const int step = 1 << (level - 1);
+            farthest =
+                max(max(below[local.y][local.x], below[local.y][local.x + step]),
+                    max(below[local.y + step][local.x], below[local.y + step][local.x + step]));
+            below[local.y][local.x] = farthest;
+            tiles_farthest[TileAt(tiles, level, tile >> level)] = farthest;
+        }
+    }
+#ifdef SPANS
+    WriteSpans(read, tile, local);
+#endif
+}

@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-2.0-or-later. Drawn for this builder: nothing here is from the game. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GRRport Builder</title>
+<style>
+:root { --ink: #1d1420; --paper: #fbeed6; --shade: #efd9b4; --red: #b3262d; --gold: #e9a23b; --dusk: #4a1f45; --green: #2c6b4f; }
+* { box-sizing: border-box; }
+html { background: var(--dusk); }
+body { margin: 0; min-height: 100vh; color: var(--ink); font: 17px/1.5 "Trebuchet MS", "Segoe UI", "Helvetica Neue", Ubuntu, sans-serif;
+  background: linear-gradient(#35173f 0, #7d2446 32vh, #d2503a 62vh, #f0a04b 88vh, #f7c777 110vh) fixed; }
+.sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.float { animation: float 9s ease-in-out infinite alternate; }
+.float.b { animation-duration: 13s; animation-delay: -5s; }
+@keyframes float { to { transform: translateY(-14px); } }
+main { position: relative; z-index: 1; max-width: 980px; margin: 0 auto; padding: 36px 20px 60px; }
+header { color: var(--paper); margin-bottom: 26px; }
+h1 { margin: 0; font-size: clamp(38px, 7vw, 68px); line-height: 1; letter-spacing: .02em; font-weight: 800; transform: rotate(-2deg); transform-origin: left;
+  text-shadow: 3px 3px 0 var(--ink); }
+header p { margin: 14px 0 0; max-width: 56ch; text-shadow: 0 1px 3px #0008; }
+.panels { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.panel { background: var(--paper); border: 4px solid var(--ink); padding: 20px 22px; box-shadow: 7px 7px 0 #1d142066; }
+.wide { grid-column: 1 / -1; }
+.panel h2 { margin: 0 0 6px; font-size: 21px; line-height: 1.25; }
+.panel p { margin: 0 0 12px; }
+dialog { width: min(720px, 94vw); max-height: 88vh; padding: 0; border: 4px solid var(--ink); background: var(--paper); color: var(--ink); box-shadow: 9px 9px 0 #1d142088; }
+dialog::backdrop { background: #1d1420b0; }
+.choose { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; max-height: 86vh; }
+.choose h2 { margin: 0; font-size: 21px; }
+.places { display: flex; flex-wrap: wrap; gap: 6px; } .places button { padding: 4px 10px; font-size: 14px; border-width: 2px; }
+.list { list-style: none; margin: 0; padding: 0; border: 2px solid var(--ink); background: #fffaf0; overflow: auto; flex: 1 1 280px; min-height: 140px; }
+.list button { display: block; width: 100%; text-align: left; border: 0; background: none; font-weight: 400; padding: 7px 12px; overflow-wrap: anywhere; }
+.list button.file { color: var(--red); font-weight: 700; }
+.path { overflow-wrap: anywhere; font-size: 14.5px; margin: 0; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+input[type=text] { flex: 1 1 200px; min-width: 0; font: inherit; font-size: 15px; padding: 9px 10px; border: 2px solid var(--ink); background: #fffaf0; color: var(--ink); }
+button { font: inherit; font-weight: 700; padding: 9px 16px; border: 3px solid var(--ink); background: var(--shade); color: var(--ink); cursor: pointer; }
+button:hover:not(:disabled) { background: var(--gold); }
+button:active:not(:disabled) { transform: translate(2px, 2px); }
+button:disabled { opacity: .5; cursor: default; }
+button.go { background: var(--red); color: #fff; font-size: 21px; padding: 13px 34px; }
+button.go:hover:not(:disabled) { background: #8f1a22; }
+:focus-visible { outline: 4px solid #1f6fb5; outline-offset: 2px; }
+label.check { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; }
+label.check input { width: 20px; height: 20px; margin: 3px 0 0; accent-color: var(--red); flex: none; }
+.note { min-height: 1.5em; margin: 10px 0 0; font-weight: 700; overflow-wrap: anywhere; white-space: pre-line; }
+.good { color: var(--green); } .bad { color: var(--red); }
+.build { display: grid; grid-template-columns: 210px 1fr; gap: 26px; align-items: center; }
+.gauge { width: 100%; max-width: 210px; display: block; margin: auto; }
+.gauge .full { transition: stroke-dashoffset .5s; }
+.gauge text { font-weight: 800; fill: var(--ink); }
+ol { list-style: none; margin: 0; padding: 0; }
+ol li { padding: 5px 0 5px 34px; position: relative; color: #1d1420b8; }
+ol li::before { content: ""; position: absolute; left: 4px; top: 10px; width: 15px; height: 15px; border: 3px solid var(--ink); transform: rotate(45deg); background: transparent; }
+ol li.done { color: var(--ink); } ol li.done::before { background: var(--gold); }
+ol li.now { color: var(--ink); font-weight: 800; } ol li.now::before { background: var(--red); }
+.actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 16px; }
+details { margin-top: 14px; } summary { cursor: pointer; font-weight: 700; }
+pre { background: var(--ink); color: var(--paper); padding: 12px; margin: 8px 0 0; height: 190px; overflow: auto; font: 13px/1.5 Consolas, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+footer { color: var(--ink); background: #fbeed6d9; border: 3px solid var(--ink); padding: 12px 16px; margin-top: 22px; font-size: 14.5px; }
+[hidden] { display: none !important; }
+@media (max-width: 720px) { .panels, .build { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .float { animation: none; } .gauge .full { transition: none; } }
+</style>
+</head>
+<body>
+<svg class="sky" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><circle cx="4" cy="4" r="2.1" fill="#1d1420" opacity=".16"/></pattern></defs>
+  <circle cx="1240" cy="640" r="150" fill="#fbd79a" opacity=".75"/>
+  <rect width="1600" height="430" fill="url(#dots)"/>
+  <g class="float b" fill="#7d2446" opacity=".8">
+    <path d="M980 560h300l-30 26-50 60-34 90-30-70-44-30-60-34z"/>
+    <path d="M1010 560v-70h26v-34l14-26 14 26v34h30v-60h34v60h20v-96l18-34 18 34v96h26v-50h30v90z"/>
+  </g>
+  <g class="float" fill="#3a1738">
+    <path d="M-40 700h470l-46 40-90 34-40 96-44 70-36-90-70-54-90-40z"/>
+    <path d="M-40 700v-150h44v-50h40v-70l24-44 24 44v110h36v-46h52v-120l28-60 28 60v160h30v-54h46v84h44v46h40v90z"/>
+    <path d="M150 940l20-60 30 40 14-70 26 90z" opacity=".5"/>
+  </g>
+  <g class="float b" fill="#2a1230">
+    <path d="M1230 790h420v200h-300l-20-90-60-50z"/>
+    <path d="M1250 790v-80h40v-60h34v-90l22-40 22 40v90h34v-40h48v-90h40v130h40v-60h70v200z"/>
+  </g>
+  <g fill="none" stroke="#1d1420" stroke-width="3" opacity=".55"><path d="M330 560C620 660 900 640 1250 700M440 640C700 720 1000 720 1262 716"/></g>
+</svg>
+<main>
+  <header>
+    <h1>GRRport Builder</h1>
+    <p>Builds the Switch 2 port of Gravity Rush Remastered on this computer, from your own copy of the game. Nothing is uploaded.</p>
+  </header>
+  <div class="panels">
+    <section class="panel">
+      <h2>Your copy of the game</h2>
+      <p>The CUSA01113 folder or your homebrew .pkg, version 01.00 without an update.</p>
+      <div class="row"><input type="text" id="game" aria-label="Path of your copy" spellcheck="false" placeholder="Path of the folder or .pkg">
+        <button data-pick="game">Choose</button></div>
+      <p class="note" id="gameNote" role="status"></p>
+    </section>
+    <section class="panel">
+      <h2>Where the result goes</h2>
+      <p>An empty folder, or your SD card itself.</p>
+      <div class="row"><input type="text" id="out" aria-label="Output folder" spellcheck="false" placeholder="Path of the folder">
+        <button data-pick="out">Choose</button></div>
+      <label class="check"><input type="checkbox" id="files" checked><span>Copy my game files too (10 GB). Leave this out for an update.</span></label>
+    </section>
+    <section class="panel wide build">
+      <svg class="gauge" viewBox="0 0 200 200" role="img" aria-labelledby="percent">
+        <circle cx="100" cy="100" r="84" fill="#efd9b4" stroke="#1d1420" stroke-width="5"/>
+        <circle cx="100" cy="100" r="70" fill="none" stroke="#1d142033" stroke-width="16"/>
+        <circle class="full" id="ring" cx="100" cy="100" r="70" fill="none" stroke="#b3262d" stroke-width="16" stroke-dasharray="439.8" stroke-dashoffset="439.8" transform="rotate(90 100 100)"/>
+        <path d="M100 6l9 15h-18zM100 194l9-15h-18z" fill="#1d1420"/>
+        <text id="percent" x="100" y="108" text-anchor="middle" font-size="38">0%</text>
+        <text id="clock" x="100" y="132" text-anchor="middle" font-size="15"></text>
+      </svg>
+      <div>
+        <h2 id="title">Ready to build</h2>
+        <ol id="steps"></ol>
+        <p class="note" id="note" role="status"></p>
+        <div class="actions"><button class="go" id="go">Build</button><button id="stop" hidden>Stop</button><button id="show" hidden>Open the folder</button></div>
+        <details><summary>Details</summary><pre id="log" tabindex="0"></pre></details>
+      </div>
+    </section>
+    <section class="panel wide">
+      <h2>Something went wrong in the game?</h2>
+      <p>The port keeps a small log on the SD card. Put the card in this computer before you start the game again, and collect the log in one file for your report. It holds no game files and no account.</p>
+      <button id="report">Collect the log</button>
+      <p class="note" id="reportNote" role="status"></p>
+    </section>
+  </div>
+  <dialog id="dialog" aria-labelledby="dialogTitle"><div class="choose">
+    <h2 id="dialogTitle"></h2>
+    <div class="places" id="places"></div>
+    <p class="path" id="here"></p>
+    <ul class="list" id="list"></ul>
+    <p class="note bad" id="dialogNote" role="status"></p>
+    <div class="actions" style="margin-top:0"><button class="go" id="take">Use this folder</button><button id="close">Cancel</button></div>
+  </div></dialog>
+  <footer>This is a fan project, not made or approved by the makers of the game or the consoles. It comes without any part of the game. What you build holds the program of your copy: keep it to yourself and do not share it.</footer>
+</main>
+<script>
+const $ = id => document.getElementById(id), key = location.search.slice(1);
+const weights = [1, 1, 5, 66, 5, 22];
+async function ask(path, body = {}) {
+  const r = await fetch(path, {method: 'POST', headers: {'X-Key': key}, body: JSON.stringify(body)});
+  if (!r.ok) throw new Error('The builder does not answer. Start it again.');
+  return r.json();
+}
+function note(id, text, kind = '') { $(id).textContent = text || ''; $(id).className = 'note ' + kind; }
+async function check() {
+  if (!$('game').value.trim()) return note('gameNote', '');
+  note('gameNote', 'Checking…');
+  const r = await ask('/check', {path: $('game').value.trim()});
+  if (r.error) return note('gameNote', r.error, 'bad');
+  $('game').value = r.path;
+  note('gameNote', 'This copy works.', 'good');
+}
+let answer;
+async function look(path) {
+  const r = await ask('/look', {path});
+  const button = (text, to, kind, act) => { const b = document.createElement('button'); b.textContent = text; b.className = kind; b.onclick = act || (() => look(to)); return b; };
+  const item = b => { const li = document.createElement('li'); li.append(b); return li; };
+  const inside = name => r.path.endsWith(r.join) ? r.path + name : r.path + r.join + name;
+  $('here').textContent = $('here').dataset.path = r.path;
+  $('dialogNote').textContent = r.error || '';
+  $('places').replaceChildren(...r.places.map(p => button(p.name, p.path, '')));
+  $('list').replaceChildren(...(r.up ? [item(button('↑ Up', r.up, ''))] : []), ...r.folders.map(n => item(button(n, inside(n), ''))),
+    ...r.files.map(n => item(button(n, '', 'file', () => done(n.toLowerCase().endsWith('.pkg') ? inside(n) : r.path)))));
+  $('list').scrollTop = 0;
+}
+function done(path) { $('dialog').close(); answer(path); }
+function choose(title, from) {
+  $('dialogTitle').textContent = title;
+  $('dialog').showModal();
+  look(from).catch(e => $('dialogNote').textContent = e.message);
+  return new Promise(r => answer = r);
+}
+$('take').onclick = () => done($('here').dataset.path);
+$('close').onclick = () => done('');
+$('dialog').oncancel = () => answer('');
+document.querySelectorAll('[data-pick]').forEach(b => b.onclick = async () => {
+  const game = b.dataset.pick === 'game', field = game ? 'game' : 'out';
+  const path = await choose(game ? 'Choose your .pkg, or open the folder with eboot.bin' : 'Where should the result go?', $(field).value);
+  if (path) { $(field).value = path; if (game) check().catch(e => note('gameNote', e.message, 'bad')); }
+});
+$('game').onchange = () => check().catch(e => note('gameNote', e.message, 'bad'));
+$('go').onclick = async () => {
+  note('note', '');
+  try {
+    const r = await ask('/start', {game: $('game').value.trim(), out: $('out').value.trim(), files: $('files').checked});
+    if (r.error) note('note', r.error, 'bad');
+  } catch (e) { note('note', e.message, 'bad'); }
+  show();
+};
+$('stop').onclick = () => ask('/stop');
+$('show').onclick = () => ask('/show');
+$('report').onclick = async () => {
+  const card = await choose('Open your SD card', '');
+  if (!card) return;
+  const r = await ask('/report', {card});
+  note('reportNote', r.error || 'Saved: ' + r.path, r.error ? 'bad' : 'good');
+};
+let last = '';
+async function show() {
+  let s;
+  try { s = await ask('/state'); } catch (e) { return note('note', 'The builder is closed. Start it again.', 'bad'); }
+  const running = s.phase === 'running', done = s.phase === 'done';
+  const total = weights.reduce((a, b) => a + b), before = weights.slice(0, s.step).reduce((a, b) => a + b, 0);
+  const share = done ? 1 : s.phase === 'idle' ? 0 : (before + weights[s.step] * s.share) / total;
+  $('ring').style.strokeDashoffset = 439.8 * (1 - share);
+  $('percent').textContent = Math.floor(share * 100) + '%';
+  const seconds = s.began && s.phase !== 'idle' ? Math.round((s.ended || s.now) - s.began) : 0;
+  $('clock').textContent = seconds ? Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') : '';
+  $('title').textContent = {running: 'Building', done: 'Your port is ready', failed: 'The build stopped', idle: 'Ready to build'}[s.phase];
+  $('steps').innerHTML = '';
+  s.steps.forEach((name, i) => {
+    const li = document.createElement('li');
+    li.textContent = name;
+    li.className = done || (s.phase !== 'idle' && i < s.step) ? 'done' : running && i === s.step ? 'now' : '';
+    if (li.className === 'now') li.setAttribute('aria-current', 'step');
+    $('steps').append(li);
+  });
+  $('go').hidden = running; $('stop').hidden = !running; $('show').hidden = !done;
+  document.querySelectorAll('[data-pick], input').forEach(e => e.disabled = running);
+  const lines = s.lines.join('\n');
+  if (lines !== last) { const l = $('log'), end = l.scrollTop + l.clientHeight > l.scrollHeight - 20; l.textContent = last = lines; if (end) l.scrollTop = l.scrollHeight; }
+  if (s.phase === 'failed') note('note', s.error, 'bad');
+  if (done) note('note', (s.complete ? '' : 'Your game files are not in this folder: they have to be on the SD card already. ') + 'Copy the folder "switch" to the root of your SD card, unless you built onto the card. Then hold R while you start an installed game to open the homebrew menu.', 'good');
+  if (running) note('note', s.step === 3 ? 'This part takes the longest, often 15 to 60 minutes. You can stop and go on later.' : s.lines.at(-1));
+}
+show(); setInterval(show, 1000);
+</script>
+</body>
+</html>
